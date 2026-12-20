@@ -246,7 +246,7 @@ export default function App() {
             artwork: [
               {
                 src: `${window.location.origin}/og-december-gift.jpg`,
-                sizes: '1376x768',
+                sizes: '1200x630',
                 type: 'image/jpeg',
               },
             ],
