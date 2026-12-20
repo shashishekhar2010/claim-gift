@@ -1,6 +1,6 @@
 export const LOCK_DURATION_SECONDS = 60;
 export const LOCK_STATE_KEY = 'december_gift_1min_lock_v1';
-export const EDGE_SWIPE_THRESHOLD_PX = 40;
+export const EDGE_SWIPE_THRESHOLD_PX = 48;
 
 export interface PersistedLockState {
   lockUntilMs: number;

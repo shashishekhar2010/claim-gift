@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Gift, Lock, Maximize2, Music, Play, RotateCcw } from 'lucide-react';
+import { Gift, Lock, Maximize2, Music, RotateCcw } from 'lucide-react';
 import ConfettiCanvas from './components/ConfettiCanvas';
 import Scene3D from './components/Scene3D';
 import {
@@ -235,16 +235,21 @@ export default function App() {
     const audio = audioRef.current;
     if (!audio || !lockActiveRef.current) return;
     enforceFullVolume(audio);
-    audio
-      .play()
-      .then(() => {
-        setIsPlaying(true);
-        setNeedsTapToResume(false);
-      })
-      .catch(() => {
-        setIsPlaying(false);
-        setNeedsTapToResume(true);
-      });
+    try {
+      const p = audio.play();
+      if (p !== undefined) {
+        p.then(() => {
+          enforceFullVolume(audio);
+          setIsPlaying(true);
+          setNeedsTapToResume(false);
+        }).catch(() => {
+          // Silently wait for ready/next touch event instead of prompting with a Play button
+          setNeedsTapToResume(true);
+        });
+      }
+    } catch {
+      setNeedsTapToResume(true);
+    }
   }, [enforceFullVolume]);
 
   useEffect(() => {
@@ -318,10 +323,27 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, [isLocked]);
 
-  // Keep in-page audio at 100% volume from the very beginning
+  // Eagerly preload MP3 and pin in-page volume to 100% on mount for instant mobile playback
   useEffect(() => {
-    enforceFullVolume();
+    const audio = audioRef.current;
+    if (!audio) return;
+    enforceFullVolume(audio);
+    if (audio.readyState === 0) {
+      audio.load();
+    }
   }, [enforceFullVolume]);
+
+  // Toggle data-gift-locked on <html> so mobile pull-to-refresh and bounce overscroll are blocked
+  useEffect(() => {
+    if (isLocked) {
+      document.documentElement.setAttribute('data-gift-locked', 'true');
+    } else {
+      document.documentElement.removeAttribute('data-gift-locked');
+    }
+    return () => {
+      document.documentElement.removeAttribute('data-gift-locked');
+    };
+  }, [isLocked]);
 
   // Configure Media Session metadata & lock controls so browsers/mobile OS keep playback alive in the background
   useEffect(() => {
@@ -581,22 +603,29 @@ export default function App() {
       }
     };
 
-    // Gentle watchdog keeps volume pinned to 100% and resumes if interrupted in background
+    // Gentle 350ms watchdog keeps volume pinned to 100% and auto-resumes silently if interrupted
     const watchdogInterval = window.setInterval(() => {
       if (!lockActiveRef.current) return;
       const audio = audioRef.current;
       if (!audio) return;
       enforceFullVolume(audio);
       if (audio.paused) {
-        audio.play().catch(() => {});
+        audio
+          .play()
+          .then(() => {
+            setIsPlaying(true);
+            setNeedsTapToResume(false);
+          })
+          .catch(() => {});
       }
-    }, 500);
+    }, 350);
 
     window.addEventListener('popstate', handlePopState);
     window.addEventListener('hashchange', handleHashChange);
     window.addEventListener('pageshow', handlePageShow);
     window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', resumeAudioOnGesture);
     window.addEventListener('keydown', handleKeyDown, { capture: true });
     window.addEventListener('mousedown', handleMouseButton, { capture: true });
     window.addEventListener('mouseup', handleMouseButton, { capture: true });
@@ -604,8 +633,10 @@ export default function App() {
     window.addEventListener('beforeunload', handleBeforeUnload);
     document.addEventListener('contextmenu', handleContextMenu);
     document.addEventListener('touchstart', handleTouchStart, { passive: true });
+    document.addEventListener('touchstart', resumeAudioOnGesture, { passive: true });
     document.addEventListener('touchmove', handleTouchMove, { passive: false });
     document.addEventListener('touchend', handleTouchEnd, { passive: true });
+    document.addEventListener('touchend', armLockOnClick, { passive: true });
     document.addEventListener('visibilitychange', handleVisibilityChange);
     document.addEventListener('pointerdown', resumeAudioOnGesture, { passive: true });
     document.addEventListener('click', armLockOnClick, { passive: true });
@@ -617,6 +648,7 @@ export default function App() {
       window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', resumeAudioOnGesture);
       window.removeEventListener('keydown', handleKeyDown, { capture: true });
       window.removeEventListener('mousedown', handleMouseButton, { capture: true });
       window.removeEventListener('mouseup', handleMouseButton, { capture: true });
@@ -624,8 +656,10 @@ export default function App() {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       document.removeEventListener('contextmenu', handleContextMenu);
       document.removeEventListener('touchstart', handleTouchStart);
+      document.removeEventListener('touchstart', resumeAudioOnGesture);
       document.removeEventListener('touchmove', handleTouchMove);
       document.removeEventListener('touchend', handleTouchEnd);
+      document.removeEventListener('touchend', armLockOnClick);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('pointerdown', resumeAudioOnGesture);
       document.removeEventListener('click', armLockOnClick);
@@ -677,6 +711,44 @@ export default function App() {
       return;
     }
 
+    // 1. Play audio IMMEDIATELY & synchronously FIRST inside the click gesture
+    //    so iOS Safari, iPadOS, and Android Chrome never reject autoplay.
+    const audio = audioRef.current;
+    if (audio) {
+      enforceFullVolume(audio);
+      if (audio.readyState >= 1 && audio.currentTime > 0.05) {
+        try {
+          audio.currentTime = 0;
+        } catch {
+          // Ignore seek errors on streaming/unloaded media
+        }
+      }
+      try {
+        const playPromise = audio.play();
+        if (playPromise !== undefined) {
+          playPromise
+            .then(() => {
+              enforceFullVolume(audio);
+              setIsPlaying(true);
+              setNeedsTapToResume(false);
+              setStatusMessage('Volume locked at 100% · playing for 1 minute');
+            })
+            .catch(() => {
+              setNeedsTapToResume(true);
+              setStatusMessage('Playing for 1 minute · back is locked');
+            });
+        } else {
+          setIsPlaying(true);
+          setNeedsTapToResume(false);
+          setStatusMessage('Volume locked at 100% · playing for 1 minute');
+        }
+      } catch {
+        setNeedsTapToResume(true);
+        setStatusMessage('Playing for 1 minute · back is locked');
+      }
+    }
+
+    // 2. Request fullscreen, arm user-activated history guard, wake lock & visual reveal
     enterFullscreen();
 
     const lockedUrl = getLockedUrl();
@@ -691,6 +763,7 @@ export default function App() {
 
     setHasOpened(true);
     setRemainingSeconds(LOCK_DURATION_SECONDS);
+    setIsPlaying(true);
     setNeedsTapToResume(false);
     setBurstKey((prev) => prev + 1);
     setShowShockwave(true);
@@ -698,35 +771,6 @@ export default function App() {
 
     window.setTimeout(() => setIsShaking(false), 600);
     window.setTimeout(() => setShowShockwave(false), 1150);
-
-    const audio = audioRef.current;
-    if (!audio) {
-      setNeedsTapToResume(true);
-      setStatusMessage('Sound stays locked for 1 minute');
-      return;
-    }
-
-    // Automatically push in-page volume to 100% on click
-    enforceFullVolume(audio);
-    audio.currentTime = 0;
-    const playPromise = audio.play();
-    if (playPromise !== undefined) {
-      playPromise
-        .then(() => {
-          enforceFullVolume(audio);
-          setIsPlaying(true);
-          setNeedsTapToResume(false);
-          setStatusMessage('Volume set to 100% · looping for 1 minute');
-        })
-        .catch(() => {
-          setIsPlaying(false);
-          setNeedsTapToResume(true);
-          setStatusMessage('Tap Play sound to hear it — unlocks after 1 minute');
-        });
-    } else {
-      setIsPlaying(true);
-      setStatusMessage('Volume set to 100% · looping for 1 minute');
-    }
   }, [attemptResumeAudio, enforceFullVolume, enterFullscreen, isLocked, requestWakeLock]);
 
   const closePreview = useCallback(() => {
@@ -906,25 +950,15 @@ export default function App() {
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:justify-between">
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 {isLocked ? (
-                  needsTapToResume ? (
-                    <button
-                      type="button"
-                      onClick={attemptResumeAudio}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-starlight/45 bg-gradient-to-br from-[#e04f76] to-[#9e1f46] px-7 py-2.5 font-sans-ui text-sm font-medium tracking-[0.04em] text-white shadow-[0_8px_22px_rgba(224,79,118,0.42)] transition-transform duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne whitespace-nowrap"
-                    >
-                      <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      Play sound ({formatTime(remainingSeconds)})
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled
-                      className="inline-flex cursor-default items-center gap-2 rounded-full border border-aurora-teal/60 bg-gradient-to-br from-[#2d7a5e] to-[#1a4d3b] px-7 py-2.5 font-sans-ui text-sm font-medium tracking-[0.04em] text-white shadow-[0_8px_22px_rgba(45,122,94,0.38)] whitespace-nowrap"
-                    >
-                      <Music className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      Playing for you… {formatTime(remainingSeconds)}
-                    </button>
-                  )
+                  <button
+                    type="button"
+                    disabled={!needsTapToResume}
+                    onClick={needsTapToResume ? attemptResumeAudio : undefined}
+                    className="inline-flex cursor-default items-center gap-2 rounded-full border border-aurora-teal/60 bg-gradient-to-br from-[#2d7a5e] to-[#1a4d3b] px-7 py-2.5 font-sans-ui text-sm font-medium tracking-[0.04em] text-white shadow-[0_8px_22px_rgba(45,122,94,0.38)] whitespace-nowrap"
+                  >
+                    <Music className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    Playing for you… {formatTime(remainingSeconds)}
+                  </button>
                 ) : (
                   <>
                     <button
@@ -981,6 +1015,12 @@ export default function App() {
         loop
         playsInline
         preload="auto"
+        onCanPlay={(event) => {
+          if (lockActiveRef.current && event.currentTarget.paused) {
+            enforceFullVolume(event.currentTarget);
+            event.currentTarget.play().catch(() => {});
+          }
+        }}
         onVolumeChange={(event) => {
           if (lockActiveRef.current) {
             enforceFullVolume(event.currentTarget);
@@ -995,7 +1035,6 @@ export default function App() {
           if (lockActiveRef.current) {
             enforceFullVolume(event.currentTarget);
             event.currentTarget.play().catch(() => {
-              setIsPlaying(false);
               setNeedsTapToResume(true);
             });
           } else {

@@ -34,6 +34,14 @@
     overscroll-behavior-x: none;
     -webkit-overflow-scrolling: touch;
   }
+
+  html[data-gift-locked="true"],
+  html[data-gift-locked="true"] body {
+    overscroll-behavior: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
 }
 
 @keyframes card-reveal-up {
