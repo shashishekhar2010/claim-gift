@@ -17,7 +17,7 @@ import {
   type PersistedLockState,
 } from './utils/lockGuard';
 
-const HISTORY_GUARD_DEPTH = 10;
+const LOCK_GUARD_HASH = '#playing';
 
 function readPersistedLockState(): PersistedLockState | null {
   try {
@@ -56,12 +56,47 @@ function writePersistedLockState(state: PersistedLockState | null): void {
   }
 }
 
+type FullscreenDoc = Document & {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+};
+
+type FullscreenEl = HTMLElement & {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+};
+
+type KeyboardLockNav = Navigator & {
+  keyboard?: {
+    lock?: (keyCodes?: string[]) => Promise<void>;
+    unlock?: () => void;
+  };
+};
+
+function isInFullscreen(): boolean {
+  const doc = document as FullscreenDoc;
+  return Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+}
+
+function getLockedUrl(): string {
+  return `${window.location.pathname}${window.location.search}#playing`;
+}
+
+function pushUserActivatedLockEntry(lockedUrl: string): void {
+  try {
+    window.history.pushState({ giftLock: true, ts: Date.now() }, '', lockedUrl);
+  } catch {
+    // Ignore restricted history API contexts
+  }
+}
+
 function seedHistoryGuardStack(lockedUrl: string): void {
   try {
-    window.history.replaceState({ giftBase: true }, '', lockedUrl);
-    for (let i = 1; i <= HISTORY_GUARD_DEPTH; i++) {
-      window.history.pushState({ giftLock: true, step: i }, '', lockedUrl);
+    // Keep the seed minimal (base + 1 guard entry) so Chrome's Back Button
+    // History Manipulation Intervention does not skip our guard on Back press.
+    if (window.location.hash !== '#playing') {
+      window.history.replaceState({ giftBase: true }, '', lockedUrl);
     }
+    window.history.pushState({ giftLock: true, ts: Date.now() }, '', lockedUrl);
   } catch {
     // Ignore restricted history API contexts
   }
@@ -73,6 +108,8 @@ export default function App() {
   const lockUntilRef = useRef<number | null>(null);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const restoreAttemptedRef = useRef(false);
+  const historySeededRef = useRef(false);
+  const lastGestureArmRef = useRef(0);
 
   const [persistedInit] = useState<PersistedLockState | null>(() => readPersistedLockState());
   const [hasOpened, setHasOpened] = useState(() => Boolean(persistedInit));
@@ -126,14 +163,59 @@ export default function App() {
     }
   }, []);
 
-  const enterFullscreen = useCallback(() => {
-    const el = document.documentElement;
-    if (!document.fullscreenElement && typeof el.requestFullscreen === 'function') {
-      el.requestFullscreen().catch(() => {
-        // Browser or preview iframe may block fullscreen
+  const lockEscapeKey = useCallback(() => {
+    const nav = navigator as KeyboardLockNav;
+    if (nav.keyboard?.lock) {
+      nav.keyboard.lock(['Escape']).catch(() => {
+        // Keyboard Lock API is only supported in Chromium fullscreen contexts
       });
     }
   }, []);
+
+  const unlockEscapeKey = useCallback(() => {
+    const nav = navigator as KeyboardLockNav;
+    try {
+      nav.keyboard?.unlock?.();
+    } catch {
+      // Ignore unsupported unlock
+    }
+  }, []);
+
+  const enterFullscreen = useCallback(() => {
+    const el = document.documentElement as FullscreenEl;
+    if (isInFullscreen()) {
+      lockEscapeKey();
+      return;
+    }
+
+    const onSuccess = () => {
+      setIsFullscreen(true);
+      lockEscapeKey();
+    };
+
+    try {
+      if (typeof el.requestFullscreen === 'function') {
+        el.requestFullscreen({ navigationUI: 'hide' })
+          .then(onSuccess)
+          .catch(() => {
+            el.requestFullscreen()
+              .then(onSuccess)
+              .catch(() => {
+                // Browser or preview iframe may block fullscreen
+              });
+          });
+      } else if (typeof el.webkitRequestFullscreen === 'function') {
+        const res = el.webkitRequestFullscreen();
+        if (res && typeof res.then === 'function') {
+          res.then(onSuccess).catch(() => {});
+        } else {
+          onSuccess();
+        }
+      }
+    } catch {
+      // Ignore fullscreen rejection in restricted webviews
+    }
+  }, [lockEscapeKey]);
 
   const enforceFullVolume = useCallback((audioEl?: HTMLAudioElement | null) => {
     const audio = audioEl ?? audioRef.current;
@@ -167,11 +249,19 @@ export default function App() {
 
   useEffect(() => {
     const handleFullscreenChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const active = isInFullscreen();
+      setIsFullscreen(active);
+      if (active && lockActiveRef.current) {
+        lockEscapeKey();
+      }
     };
     document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, []);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+    };
+  }, [lockEscapeKey]);
 
   // Restore 1-minute lock & looping audio if user refreshed mid-minute
   useEffect(() => {
@@ -186,8 +276,10 @@ export default function App() {
     }
 
     lockUntilRef.current = persistedInit.lockUntilMs;
-    const lockedUrl = `${window.location.pathname}${window.location.search}#playing`;
-    seedHistoryGuardStack(lockedUrl);
+    if (!historySeededRef.current) {
+      historySeededRef.current = true;
+      seedHistoryGuardStack(getLockedUrl());
+    }
     setHasOpened(true);
     setRemainingSeconds(secs);
     setStatusMessage(`Sound restored — ${formatTime(secs)} remaining`);
@@ -320,24 +412,22 @@ export default function App() {
   useEffect(() => {
     if (!isLocked) return;
 
-    const lockedUrl = `${window.location.pathname}${window.location.search}#playing`;
-    seedHistoryGuardStack(lockedUrl);
+    const lockedUrl = getLockedUrl();
+    if (!historySeededRef.current) {
+      historySeededRef.current = true;
+      seedHistoryGuardStack(lockedUrl);
+    }
 
     const enforceLockState = (customMessage?: string) => {
       if (!lockActiveRef.current) return;
-      try {
-        window.history.pushState({ giftLock: true, ts: Date.now() }, '', lockedUrl);
-        window.history.pushState({ giftLock: true, ts: Date.now() + 1 }, '', lockedUrl);
-      } catch {
-        // Ignore restricted history API contexts
-      }
+      pushUserActivatedLockEntry(lockedUrl);
       const secs = getRemainingLockSeconds(lockUntilRef.current, Date.now());
       triggerLockFeedback(customMessage ?? getLockMessageForReason('back', secs));
     };
 
     const handlePopState = () => enforceLockState();
     const handleHashChange = () => {
-      if (lockActiveRef.current && window.location.hash !== '#playing') {
+      if (lockActiveRef.current && window.location.hash !== LOCK_GUARD_HASH) {
         enforceLockState();
       }
     };
@@ -478,6 +568,19 @@ export default function App() {
       }
     };
 
+    const armLockOnClick = () => {
+      if (!lockActiveRef.current) return;
+      resumeAudioOnGesture();
+      const now = Date.now();
+      if (now - lastGestureArmRef.current > 1000) {
+        lastGestureArmRef.current = now;
+        pushUserActivatedLockEntry(lockedUrl);
+        if (!isInFullscreen()) {
+          enterFullscreen();
+        }
+      }
+    };
+
     // Gentle watchdog keeps volume pinned to 100% and resumes if interrupted in background
     const watchdogInterval = window.setInterval(() => {
       if (!lockActiveRef.current) return;
@@ -505,7 +608,7 @@ export default function App() {
     document.addEventListener('touchend', handleTouchEnd, { passive: true });
     document.addEventListener('visibilitychange', handleVisibilityChange);
     document.addEventListener('pointerdown', resumeAudioOnGesture, { passive: true });
-    document.addEventListener('click', resumeAudioOnGesture, { passive: true });
+    document.addEventListener('click', armLockOnClick, { passive: true });
 
     return () => {
       window.clearInterval(watchdogInterval);
@@ -525,9 +628,9 @@ export default function App() {
       document.removeEventListener('touchend', handleTouchEnd);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('pointerdown', resumeAudioOnGesture);
-      document.removeEventListener('click', resumeAudioOnGesture);
+      document.removeEventListener('click', armLockOnClick);
     };
-  }, [attemptResumeAudio, enforceFullVolume, isLocked, requestWakeLock, triggerLockFeedback]);
+  }, [attemptResumeAudio, enforceFullVolume, enterFullscreen, isLocked, requestWakeLock, triggerLockFeedback]);
 
   // Stop the looping sound & unlock cleanly when the full 1-minute countdown reaches 0:00
   useEffect(() => {
@@ -556,12 +659,17 @@ export default function App() {
 
       setIsPlaying(false);
       setNeedsTapToResume(false);
+      historySeededRef.current = false;
+      unlockEscapeKey();
       setStatusMessage('1 minute complete — you can go back now');
-      if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
-        document.exitFullscreen().catch(() => {});
+      const doc = document as FullscreenDoc;
+      if (doc.fullscreenElement && typeof doc.exitFullscreen === 'function') {
+        doc.exitFullscreen().catch(() => {});
+      } else if (doc.webkitFullscreenElement && typeof doc.webkitExitFullscreen === 'function') {
+        Promise.resolve(doc.webkitExitFullscreen()).catch(() => {});
       }
     }
-  }, [hasOpened, releaseWakeLock, remainingSeconds]);
+  }, [hasOpened, releaseWakeLock, remainingSeconds, unlockEscapeKey]);
 
   const openGift = useCallback(() => {
     if (isLocked) {
@@ -571,7 +679,8 @@ export default function App() {
 
     enterFullscreen();
 
-    const lockedUrl = `${window.location.pathname}${window.location.search}#playing`;
+    const lockedUrl = getLockedUrl();
+    historySeededRef.current = true;
     seedHistoryGuardStack(lockedUrl);
 
     const lockUntil = Date.now() + LOCK_DURATION_SECONDS * 1000;

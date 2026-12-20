@@ -231,18 +231,25 @@ export default function Scene3D({
       renderer.domElement.style.cursor = isHoveringGift ? 'pointer' : 'grab';
     };
 
-    const handlePointerUp = (event: PointerEvent) => {
+    let lastDragMoved = 0;
+
+    const handlePointerUp = () => {
       if (!isDragging) return;
       isDragging = false;
+      lastDragMoved = dragMoved;
       renderer.domElement.style.cursor = isHoveringGift ? 'pointer' : 'grab';
+    };
 
-      if (dragMoved < 8 && !isOpenedRef.current) {
-        updatePointerNdc(event.clientX, event.clientY);
-        raycaster.setFromCamera(_pointerNdc, camera);
-        const hits = raycaster.intersectObject(gift.hitProxy, false);
-        if (hits.length > 0) {
-          onGiftClickRef.current?.();
-        }
+    const handleClick = (event: MouseEvent) => {
+      if (isOpenedRef.current || lastDragMoved >= 8) {
+        lastDragMoved = 0;
+        return;
+      }
+      updatePointerNdc(event.clientX, event.clientY);
+      raycaster.setFromCamera(_pointerNdc, camera);
+      const hits = raycaster.intersectObject(gift.hitProxy, false);
+      if (hits.length > 0) {
+        onGiftClickRef.current?.();
       }
     };
 
@@ -277,6 +284,7 @@ export default function Scene3D({
     domEl.addEventListener('pointerdown', handlePointerDown);
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
     window.addEventListener('pointerup', handlePointerUp);
+    domEl.addEventListener('click', handleClick);
     domEl.addEventListener('pointerleave', handlePointerLeave);
     window.addEventListener('resize', handleResize);
     domEl.addEventListener('webglcontextlost', handleContextLost);
@@ -534,6 +542,7 @@ export default function Scene3D({
       domEl.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
+      domEl.removeEventListener('click', handleClick);
       domEl.removeEventListener('pointerleave', handlePointerLeave);
       window.removeEventListener('resize', handleResize);
       domEl.removeEventListener('webglcontextlost', handleContextLost);
