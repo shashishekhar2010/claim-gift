@@ -63,6 +63,9 @@ export default function Scene3D({
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareWebGL();
+    const isMobileViewport = (container.clientWidth || window.innerWidth) < 768;
+    const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+    const isLowPower = isMobileViewport || isCoarsePointer;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let renderer: THREE.WebGLRenderer;
@@ -77,12 +80,16 @@ export default function Scene3D({
       return;
     }
 
+    const dpr = isSoftwareGl
+      ? 1
+      : Math.min(window.devicePixelRatio || 1, isLowPower ? 1.5 : 1.75);
+
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.96;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.toneMappingExposure = 0.98;
+    renderer.setPixelRatio(dpr);
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = isLowPower ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     renderer.setClearColor(0x060c1a, 1);
 
     const width = container.clientWidth || window.innerWidth;
@@ -96,69 +103,65 @@ export default function Scene3D({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x060c1a);
-    scene.fog = new THREE.FogExp2(0x070e1e, 0.032);
+    scene.fog = new THREE.FogExp2(0x070e1e, 0.03);
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 110);
     camera.position.set(0, 3.1, 10.6);
     camera.lookAt(_lookTarget);
 
-    // Mandatory studio reflection map via RoomEnvironment on every device
+    // Studio reflection environment map via RoomEnvironment
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envTarget.texture;
     pmrem.dispose();
 
     // Balanced warm/cool studio 3-point lighting rig (<= 1 shadow caster)
-    const hemiLight = new THREE.HemisphereLight(0x7ca6f5, 0x16102c, 0.65);
+    const hemiLight = new THREE.HemisphereLight(0x8cb4ff, 0x16102c, 0.72);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffe0ad, 1.85);
+    const keyLight = new THREE.DirectionalLight(0xffe2b0, 1.95);
     keyLight.position.set(5.5, 9.5, 6.5);
     if (!isSoftwareGl) {
+      const shadowSize = isLowPower ? 512 : 1024;
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 1024;
-      keyLight.shadow.mapSize.height = 1024;
+      keyLight.shadow.mapSize.width = shadowSize;
+      keyLight.shadow.mapSize.height = shadowSize;
       keyLight.shadow.camera.near = 1;
-      keyLight.shadow.camera.far = 25;
-      keyLight.shadow.camera.left = -5.5;
-      keyLight.shadow.camera.right = 5.5;
-      keyLight.shadow.camera.top = 5.5;
-      keyLight.shadow.camera.bottom = -5.5;
+      keyLight.shadow.camera.far = 24;
+      keyLight.shadow.camera.left = -5.0;
+      keyLight.shadow.camera.right = 5.0;
+      keyLight.shadow.camera.top = 5.0;
+      keyLight.shadow.camera.bottom = -5.0;
       keyLight.shadow.bias = -0.0005;
-      keyLight.shadow.normalBias = 0.02;
+      keyLight.shadow.normalBias = 0.025;
     }
     scene.add(keyLight);
 
-    const roseRimLight = new THREE.DirectionalLight(0xff4d82, 1.35);
+    const roseRimLight = new THREE.DirectionalLight(0xff5488, 1.45);
     roseRimLight.position.set(-6.5, 4.5, -5.0);
     scene.add(roseRimLight);
 
-    const coolRimLight = new THREE.DirectionalLight(0x4f98f5, 0.85);
+    const coolRimLight = new THREE.DirectionalLight(0x55a0ff, 0.9);
     coolRimLight.position.set(5.2, 3.2, -6.0);
     scene.add(coolRimLight);
 
-    // Studio softbox RectAreaLights for elongated luxury specular highlights on curved gold/glass (GPU only)
-    if (!isSoftwareGl) {
+    // Studio softbox RectAreaLight on desktop GPUs only (mobile relies on fast RoomEnvironment + key/rim)
+    if (!isSoftwareGl && !isLowPower) {
       RectAreaLightUniformsLib.init();
-      const warmSoftbox = new THREE.RectAreaLight(0xffe0b2, 2.2, 6.5, 3.0);
+      const warmSoftbox = new THREE.RectAreaLight(0xffe0b2, 2.0, 6.5, 3.0);
       warmSoftbox.position.set(4.5, 5.2, 5.0);
       warmSoftbox.lookAt(0, 1.2, 0);
       scene.add(warmSoftbox);
-
-      const coolSoftbox = new THREE.RectAreaLight(0x9ac4ff, 1.4, 5.5, 2.8);
-      coolSoftbox.position.set(-5.2, 4.6, 4.0);
-      coolSoftbox.lookAt(0, 1.2, 0);
-      scene.add(coolSoftbox);
     }
 
-    // Procedural textures, composite 3D hero gift box, and festive aurora winter stage
+    // Fast ImageData-accelerated textures, hero gift box, and GPU-twinkling winter stage
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
     const textures = createProceduralTextures(maxAniso);
     const gift = buildGiftBox(textures);
     gift.root.position.y = 0;
     scene.add(gift.root);
 
-    const stage = buildWinterStage(scene, textures, isSoftwareGl);
+    const stage = buildWinterStage(scene, textures, isSoftwareGl, isLowPower);
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
@@ -268,6 +271,7 @@ export default function Scene3D({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      stage.fairyLightsMaterial.uniforms.uPixelRatio.value = renderer.getPixelRatio();
     };
 
     const handleContextLost = (event: Event) => {
@@ -451,13 +455,8 @@ export default function Scene3D({
       const hs = 2.6 + starProgress * 1.6 + Math.sin(elapsed * 3.0) * 0.25 * starProgress;
       gift.starHalo.scale.set(hs, hs, 1);
 
-      // Gently twinkle warm fairy lights across pine trees & garland arc
-      for (let i = 0; i < stage.fairyBulbs.length; i++) {
-        const fb = stage.fairyBulbs[i];
-        const tw = 0.72 + 0.34 * Math.sin(elapsed * 2.2 + fb.phase);
-        const fs = fb.baseScale * tw;
-        fb.sprite.scale.set(fs, fs, 1);
-      }
+      // Drive all 55+ fairy lights in a single GPU shader uniform update
+      stage.fairyLightsMaterial.uniforms.uTime.value = elapsed;
 
       // Slow celestial drift on distant starfield
       stage.starsPoints.rotation.y = elapsed * 0.008;
@@ -479,7 +478,7 @@ export default function Scene3D({
         o.group.rotation.y += dt * o.spinSpeed;
       }
 
-      // Update instanced snow crystals
+      // Update instanced snow crystals (zero Euler/Quaternion math!)
       const snow = stage.snow;
       for (let i = 0; i < snow.count; i++) {
         const idx = i * 3;
@@ -488,12 +487,9 @@ export default function Scene3D({
           snow.positions[idx + 1] = 10.2;
         }
         const swayX = Math.sin(elapsed * 0.6 + snow.phases[i]) * 0.45;
-        _vec3.set(snow.positions[idx] + swayX, snow.positions[idx + 1], snow.positions[idx + 2]);
         const s = snow.scales[i];
-        _scale.set(s, s, s);
-        _euler.set(0, 0, 0);
-        _quat.setFromEuler(_euler);
-        _mat4.compose(_vec3, _quat, _scale);
+        _mat4.makeScale(s, s, s);
+        _mat4.setPosition(snow.positions[idx] + swayX, snow.positions[idx + 1], snow.positions[idx + 2]);
         snow.mesh.setMatrixAt(i, _mat4);
       }
       snow.mesh.instanceMatrix.needsUpdate = true;

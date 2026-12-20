@@ -49,6 +49,13 @@ export default function ConfettiCanvas({
   const sparksRef = useRef<BurstSpark[]>([]);
   const activeRef = useRef(false);
   const timeoutRef = useRef<number | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+  const drawFnRef = useRef<(() => void) | null>(null);
+
+  const ensureLoop = () => {
+    if (rafIdRef.current !== null || !drawFnRef.current) return;
+    rafIdRef.current = window.requestAnimationFrame(drawFnRef.current);
+  };
 
   const spawnExplosion = (originX: number, originY: number, count: number) => {
     for (let i = 0; i < count; i++) {
@@ -59,15 +66,16 @@ export default function ConfettiCanvas({
         y: originY,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - 2.2,
-        size: 3 + Math.random() * 5.5,
+        size: 3 + Math.random() * 5.2,
         alpha: 1,
-        decay: 0.011 + Math.random() * 0.012,
+        decay: 0.014 + Math.random() * 0.014,
         color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
         rotation: Math.random() * Math.PI,
         vr: (Math.random() - 0.5) * 0.25,
         shape: Math.random() > 0.45 ? 'diamond' : 'circle',
       });
     }
+    ensureLoop();
   };
 
   useEffect(() => {
@@ -84,13 +92,12 @@ export default function ConfettiCanvas({
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
 
-    let rafId = 0;
-
     const draw = () => {
+      const pieces = piecesRef.current;
+      const sparks = sparksRef.current;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       // Falling confetti ribbons
-      const pieces = piecesRef.current;
       for (let i = pieces.length - 1; i >= 0; i--) {
         const p = pieces[i];
         ctx.beginPath();
@@ -116,7 +123,6 @@ export default function ConfettiCanvas({
       }
 
       // Radial center explosion sparks
-      const sparks = sparksRef.current;
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
         s.x += s.vx;
@@ -153,14 +159,23 @@ export default function ConfettiCanvas({
         ctx.restore();
       }
 
-      rafId = window.requestAnimationFrame(draw);
+      // Demand-driven loop: stop scheduling rAF completely when idle
+      if (pieces.length > 0 || sparks.length > 0 || activeRef.current) {
+        rafIdRef.current = window.requestAnimationFrame(draw);
+      } else {
+        rafIdRef.current = null;
+      }
     };
 
-    rafId = window.requestAnimationFrame(draw);
+    drawFnRef.current = draw;
 
     return () => {
+      drawFnRef.current = null;
       window.removeEventListener('resize', resizeCanvas);
-      window.cancelAnimationFrame(rafId);
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
       if (timeoutRef.current !== null) {
         window.clearTimeout(timeoutRef.current);
       }
@@ -173,18 +188,17 @@ export default function ConfettiCanvas({
     if (!canvas) return;
 
     const prefersReducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
+      '(prefers-reduced-motion: reduce)',
     ).matches;
     if (prefersReducedMotion) return;
 
-    // Big initial radial spark explosion
-    spawnExplosion(canvas.width / 2, canvas.height / 2, 85);
+    const isMobile = window.innerWidth < 640;
+    spawnExplosion(canvas.width / 2, canvas.height / 2, isMobile ? 55 : 80);
 
-    // Falling ribbons
-    piecesRef.current = Array.from({ length: 140 }, () => ({
+    piecesRef.current = Array.from({ length: isMobile ? 85 : 120 }, () => ({
       x: Math.random() * canvas.width,
       y: Math.random() * -canvas.height,
-      r: 4 + Math.random() * 6.5,
+      r: 4 + Math.random() * 6,
       d: Math.random() * 90,
       color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
       tilt: Math.random() * 10 - 5,
@@ -193,18 +207,19 @@ export default function ConfettiCanvas({
     }));
 
     activeRef.current = true;
+    ensureLoop();
     if (timeoutRef.current !== null) {
       window.clearTimeout(timeoutRef.current);
     }
     timeoutRef.current = window.setTimeout(() => {
       activeRef.current = false;
-    }, 5200);
+    }, 4800);
   }, [burstKey]);
 
   useEffect(() => {
     if (!continuousPulse) return;
     const prefersReducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
+      '(prefers-reduced-motion: reduce)',
     ).matches;
     if (prefersReducedMotion) return;
 
@@ -212,9 +227,9 @@ export default function ConfettiCanvas({
       const canvas = canvasRef.current;
       if (!canvas) return;
       const x = canvas.width * (0.2 + Math.random() * 0.6);
-      const y = canvas.height * (0.18 + Math.random() * 0.45);
-      spawnExplosion(x, y, 28);
-    }, 5500);
+      const y = canvas.height * (0.18 + Math.random() * 0.42);
+      spawnExplosion(x, y, window.innerWidth < 640 ? 18 : 26);
+    }, 6200);
 
     return () => window.clearInterval(interval);
   }, [continuousPulse]);

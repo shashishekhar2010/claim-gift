@@ -73,33 +73,29 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
   );
 
   const brushedGoldMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: 0xf4cf73,
-      metalness: 0.95,
+    new THREE.MeshStandardMaterial({
+      color: 0xf6d378,
+      metalness: 0.94,
       roughnessMap: textures.goldBrushedRoughness,
-      roughness: 0.22,
+      roughness: 0.2,
       bumpMap: textures.goldBrushedBump,
-      bumpScale: 0.009,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 1.5,
+      bumpScale: 0.008,
+      envMapIntensity: 1.55,
     }),
   );
 
   const silkRibbonMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: 0xeabf58,
-      metalness: 0.82,
+      color: 0xeec45e,
+      metalness: 0.84,
       roughnessMap: textures.goldBrushedRoughness,
-      roughness: 0.26,
+      roughness: 0.24,
       bumpMap: textures.goldBrushedBump,
-      bumpScale: 0.006,
-      clearcoat: 0.82,
-      clearcoatRoughness: 0.16,
-      sheen: 0.65,
-      sheenRoughness: 0.25,
+      bumpScale: 0.005,
+      sheen: 0.6,
+      sheenRoughness: 0.26,
       sheenColor: new THREE.Color(0xfff1c4),
-      envMapIntensity: 1.4,
+      envMapIntensity: 1.45,
     }),
   );
 
@@ -108,7 +104,7 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
   const boxHeight = 1.58;
 
   // 2. Stepped Chamfered Gold Base Plinth (bottom-center pivot at y = 0)
-  const plinthGeo = trackGeo(new RoundedBoxGeometry(boxWidth + 0.16, 0.15, boxDepth + 0.16, 4, 0.04));
+  const plinthGeo = trackGeo(new RoundedBoxGeometry(boxWidth + 0.16, 0.15, boxDepth + 0.16, 2, 0.04));
   const plinth = new THREE.Mesh(plinthGeo, brushedGoldMat);
   plinth.position.y = 0.075;
   plinth.castShadow = true;
@@ -120,13 +116,13 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
   const wallHeight = boxHeight - 0.1;
   const wallY = 0.13 + wallHeight / 2;
 
-  const floorGeo = trackGeo(new RoundedBoxGeometry(boxWidth, 0.16, boxDepth, 3, 0.03));
+  const floorGeo = trackGeo(new RoundedBoxGeometry(boxWidth, 0.16, boxDepth, 2, 0.03));
   const floorMesh = new THREE.Mesh(floorGeo, velvetMat);
   floorMesh.position.y = 0.18;
   floorMesh.receiveShadow = true;
   root.add(floorMesh);
 
-  const fbWallGeo = trackGeo(new RoundedBoxGeometry(boxWidth, wallHeight, wallThick, 4, 0.045));
+  const fbWallGeo = trackGeo(new RoundedBoxGeometry(boxWidth, wallHeight, wallThick, 2, 0.045));
   const frontWall = new THREE.Mesh(fbWallGeo, velvetMat);
   frontWall.position.set(0, wallY, boxDepth / 2 - wallThick / 2);
   frontWall.castShadow = true;
@@ -140,7 +136,7 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
   root.add(backWall);
 
   const sideWallGeo = trackGeo(
-    new RoundedBoxGeometry(wallThick, wallHeight, boxDepth - wallThick * 0.85, 4, 0.045),
+    new RoundedBoxGeometry(wallThick, wallHeight, boxDepth - wallThick * 0.85, 2, 0.045),
   );
   const leftWall = new THREE.Mesh(sideWallGeo, velvetMat);
   leftWall.position.set(-boxWidth / 2 + wallThick / 2, wallY, 0);
@@ -184,22 +180,20 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
     new THREE.ExtrudeGeometry(createStarShape(0.48, 0.19, 8), {
       depth: 0.14,
       bevelEnabled: true,
-      bevelThickness: 0.06,
-      bevelSize: 0.045,
-      bevelSegments: 3,
+      bevelThickness: 0.055,
+      bevelSize: 0.042,
+      bevelSegments: 2,
     }),
   );
   starGeo.center();
   const starCrystalMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0xfff5cc,
       emissive: 0xf4ae34,
-      emissiveIntensity: 0.95,
-      metalness: 0.82,
-      roughness: 0.1,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 1.6,
+      emissiveIntensity: 1.1,
+      metalness: 0.86,
+      roughness: 0.09,
+      envMapIntensity: 1.75,
     }),
   );
   const starCrystal = new THREE.Mesh(starGeo, starCrystalMat);
@@ -293,12 +287,10 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
   const sealDiscGeo = trackGeo(new THREE.CylinderGeometry(0.17, 0.17, 0.035, 32));
   sealDiscGeo.rotateX(Math.PI / 2);
   const sealDiscMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: 0x8f163b,
-      roughness: 0.24,
-      metalness: 0.25,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
+    new THREE.MeshStandardMaterial({
+      color: 0x9b1841,
+      roughness: 0.22,
+      metalness: 0.3,
     }),
   );
   const sealDisc = new THREE.Mesh(sealDiscGeo, sealDiscMat);
@@ -310,7 +302,7 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
       bevelEnabled: true,
       bevelThickness: 0.008,
       bevelSize: 0.008,
-      bevelSegments: 2,
+      bevelSegments: 1,
     }),
   );
   sealStarGeo.center();
@@ -389,7 +381,7 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
   lidPivot.position.set(0, boxHeight + 0.02, -lidDepth / 2);
   root.add(lidPivot);
 
-  const lidGeo = trackGeo(new RoundedBoxGeometry(lidWidth, lidHeight, lidDepth, 5, 0.075));
+  const lidGeo = trackGeo(new RoundedBoxGeometry(lidWidth, lidHeight, lidDepth, 3, 0.075));
   const lidMesh = new THREE.Mesh(lidGeo, velvetMat);
   lidMesh.position.set(0, lidHeight / 2, lidOffsetZ);
   lidMesh.castShadow = true;
@@ -397,18 +389,18 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
   lidPivot.add(lidMesh);
 
   // Lower brushed-gold bevel trim collar on lid
-  const lidTrimGeo = trackGeo(new RoundedBoxGeometry(lidWidth + 0.04, 0.08, lidDepth + 0.04, 3, 0.02));
+  const lidTrimGeo = trackGeo(new RoundedBoxGeometry(lidWidth + 0.04, 0.08, lidDepth + 0.04, 2, 0.02));
   const lidTrim = new THREE.Mesh(lidTrimGeo, brushedGoldMat);
   lidTrim.position.set(0, 0.055, lidOffsetZ);
   lidPivot.add(lidTrim);
 
   // Smooth crossing satin ribbons over lid
-  const lidRibFBGeo = trackGeo(new RoundedBoxGeometry(ribW + 0.02, lidHeight + 0.035, lidDepth + 0.055, 3, 0.025));
+  const lidRibFBGeo = trackGeo(new RoundedBoxGeometry(ribW + 0.02, lidHeight + 0.035, lidDepth + 0.055, 2, 0.025));
   const lidRibFB = new THREE.Mesh(lidRibFBGeo, silkRibbonMat);
   lidRibFB.position.set(0, lidHeight / 2 + 0.008, lidOffsetZ);
   lidPivot.add(lidRibFB);
 
-  const lidRibLRGeo = trackGeo(new RoundedBoxGeometry(lidWidth + 0.055, lidHeight + 0.035, ribW + 0.02, 3, 0.025));
+  const lidRibLRGeo = trackGeo(new RoundedBoxGeometry(lidWidth + 0.055, lidHeight + 0.035, ribW + 0.02, 2, 0.025));
   const lidRibLR = new THREE.Mesh(lidRibLRGeo, silkRibbonMat);
   lidRibLR.position.set(0, lidHeight / 2 + 0.008, lidOffsetZ);
   lidPivot.add(lidRibLR);
@@ -418,11 +410,10 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
   bowGroup.position.set(0, lidHeight + 0.02, lidOffsetZ);
   lidPivot.add(bowGroup);
 
-  const knotGeo = trackGeo(new THREE.SphereGeometry(0.19, 24, 18));
+  const knotGeo = trackGeo(new THREE.SphereGeometry(0.19, 16, 12));
   knotGeo.scale(1.18, 0.72, 1.18);
   const knot = new THREE.Mesh(knotGeo, brushedGoldMat);
   knot.position.y = 0.1;
-  knot.castShadow = true;
   bowGroup.add(knot);
 
   const mainAngles = [Math.PI * 0.2, Math.PI * 0.8, Math.PI * 1.2, Math.PI * 1.8];
@@ -436,10 +427,9 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
       new THREE.Vector3(0, 0.06, 0),
     ];
     const curve = new THREE.CatmullRomCurve3(pts, false);
-    const loopGeo = trackGeo(new THREE.TubeGeometry(curve, 32, 0.095, 12, false));
+    const loopGeo = trackGeo(new THREE.TubeGeometry(curve, 20, 0.095, 8, false));
     loopGeo.scale(1, 0.68, 1);
     const loop = new THREE.Mesh(loopGeo, i % 2 === 0 ? brushedGoldMat : silkRibbonMat);
-    loop.castShadow = true;
     bowGroup.add(loop);
   }
 
@@ -453,10 +443,9 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
       new THREE.Vector3(0, 0.07, 0),
     ];
     const curve = new THREE.CatmullRomCurve3(pts, false);
-    const geo = trackGeo(new THREE.TubeGeometry(curve, 26, 0.072, 10, false));
+    const geo = trackGeo(new THREE.TubeGeometry(curve, 18, 0.072, 8, false));
     geo.scale(1, 0.72, 1);
     const mesh = new THREE.Mesh(geo, brushedGoldMat);
-    mesh.castShadow = true;
     bowGroup.add(mesh);
   }
 
@@ -469,10 +458,9 @@ export function buildGiftBox(textures: ProceduralTextureSet): GiftBoxRig {
       new THREE.Vector3(side * 0.66, -0.26, 1.24),
     ];
     const curve = new THREE.CatmullRomCurve3(pts);
-    const tailGeo = trackGeo(new THREE.TubeGeometry(curve, 24, 0.07, 10, false));
+    const tailGeo = trackGeo(new THREE.TubeGeometry(curve, 16, 0.07, 7, false));
     tailGeo.scale(1, 0.32, 1);
     const tail = new THREE.Mesh(tailGeo, silkRibbonMat);
-    tail.castShadow = true;
     bowGroup.add(tail);
   }
 

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Gift, Lock, Maximize2, Music, RotateCcw } from 'lucide-react';
 import ConfettiCanvas from './components/ConfettiCanvas';
-import Scene3D from './components/Scene3D';
+
+const Scene3D = lazy(() => import('./components/Scene3D'));
 import {
   calculateLockProgress,
   classifyBlockedLockKey,
@@ -796,13 +797,24 @@ export default function App() {
           : 'flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] touch-pan-y'
       } ${isShaking ? 'animate-reveal-shake' : ''}`}
     >
-      {/* Interactive Full-Viewport Photorealistic 3D Winter Diorama */}
-      <Scene3D
-        isOpened={hasOpened}
-        isPlaying={isPlaying}
-        burstKey={burstKey}
-        onGiftClick={openGift}
-      />
+      {/* Interactive Full-Viewport 3D Winter Diorama (lazy-loaded for instant first paint) */}
+      <Suspense
+        fallback={
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-0 bg-[radial-gradient(ellipse_at_50%_38%,#1d3666_0%,#0c1a36_48%,#050a16_100%)]"
+          >
+            <div className="absolute left-1/2 top-[44%] h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(232,197,107,0.22)_0%,rgba(224,79,118,0.1)_45%,transparent_72%)]" />
+          </div>
+        }
+      >
+        <Scene3D
+          isOpened={hasOpened}
+          isPlaying={isPlaying}
+          burstKey={burstKey}
+          onGiftClick={openGift}
+        />
+      </Suspense>
 
       {/* Crisp 2D Confetti & Radial Sparks Overlay */}
       <ConfettiCanvas burstKey={burstKey} continuousPulse={isPlaying} />
