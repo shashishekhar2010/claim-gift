@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+@theme {
+  --color-midnight: #081121;
+  --color-twilight: #101E38;
+  --color-indigo-plum: #1B1733;
+  --color-deep-rose: #9E1F46;
+  --color-velvet-rose: #E04F76;
+  --color-aurora-teal: #2D7A5E;
+  --color-champagne: #E8C56B;
+  --color-starlight: #F7E3A3;
+  --color-frost: #F7F4EF;
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-serif-body: "Cormorant Garamond", Georgia, serif;
+  --font-script: "Great Vibes", cursive;
+  --font-sans-ui: "Outfit", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    min-height: 100%;
+    background: #081121;
+    overscroll-behavior-x: none;
+    overscroll-behavior-y: none;
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: radial-gradient(circle at 50% 30%, #172B4E 0%, #0D1930 48%, #070F1E 100%);
+    color: #F7F4EF;
+    font-family: "Outfit", system-ui, sans-serif;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@keyframes card-reveal-up {
+  0% {
+    opacity: 0;
+    transform: translateY(38px) scale(0.94);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes title-float-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  50%, 100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+@keyframes shockwave-expand {
+  0% {
+    transform: translate(-50%, -50%) scale(0.18);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(3.5);
+    opacity: 0;
+  }
+}
+
+@keyframes lock-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  18% {
+    transform: translate3d(-7px, 2px, 0);
+  }
+  36% {
+    transform: translate3d(7px, -2px, 0);
+  }
+  54% {
+    transform: translate3d(-5px, 1px, 0);
+  }
+  72% {
+    transform: translate3d(4px, -1px, 0);
+  }
+}
+
+@keyframes reveal-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  15% {
+    transform: translate3d(-6px, 3px, 0) rotate(-0.45deg);
+  }
+  30% {
+    transform: translate3d(6px, -3px, 0) rotate(0.45deg);
+  }
+  45% {
+    transform: translate3d(-4px, -2px, 0) rotate(-0.25deg);
+  }
+  65% {
+    transform: translate3d(3px, 2px, 0);
+  }
+}
+
+@keyframes eq-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes button-sheen-glow {
+  0%, 100% {
+    box-shadow: 0 12px 34px rgba(224, 79, 118, 0.42), 0 0 0 0 rgba(232, 197, 107, 0.35);
+  }
+  50% {
+    box-shadow: 0 18px 46px rgba(224, 79, 118, 0.62), 0 0 0 14px rgba(232, 197, 107, 0);
+  }
+}
+
+.animate-card-reveal {
+  animation: card-reveal-up 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-title-in {
+  animation: title-float-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-shimmer {
+  animation: shimmer-sweep 2.8s ease-in-out infinite;
+}
+
+.animate-shockwave {
+  animation: shockwave-expand 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-shockwave-delayed {
+  animation: shockwave-expand 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards;
+}
+
+.animate-reveal-shake {
+  animation: reveal-shake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-lock-shake {
+  animation: lock-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-button-glow {
+  animation: button-sheen-glow 2.4s ease-in-out infinite;
+}
+
+.eq-bar-1 {
+  animation: eq-bar 0.62s ease-in-out infinite;
+}
+.eq-bar-2 {
+  animation: eq-bar 0.48s ease-in-out 0.12s infinite;
+}
+.eq-bar-3 {
+  animation: eq-bar 0.72s ease-in-out 0.2s infinite;
+}
+.eq-bar-4 {
+  animation: eq-bar 0.52s ease-in-out 0.08s infinite;
+}
+.eq-bar-5 {
+  animation: eq-bar 0.66s ease-in-out 0.28s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-reveal,
+  .animate-title-in,
+  .animate-shimmer,
+  .animate-shockwave,
+  .animate-shockwave-delayed,
+  .animate-reveal-shake,
+  .animate-lock-shake,
+  .animate-button-glow,
+  .eq-bar-1,
+  .eq-bar-2,
+  .eq-bar-3,
+  .eq-bar-4,
+  .eq-bar-5 {
+    animation: none;
+  }
+}

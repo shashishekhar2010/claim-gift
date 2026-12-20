@@ -1,0 +1,8 @@
+{
+  "name": "Remix A Little Something for December",
+  "description": "A festive December gift card with floating snow and confetti that unlocks a looping surprise sound when opened.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
